@@ -499,6 +499,32 @@ body {
   width: 16px; height: 16px;
 }
 
+.filters {
+  display: flex;
+  gap: 6px;
+  padding: 8px 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  flex-wrap: wrap;
+}
+.filter-chip {
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  background: none;
+  color: var(--fg-secondary);
+  font-family: var(--font-body);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.filter-chip:active { background: var(--bg-hover); }
+.filter-chip.active {
+  background: var(--accent-light);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .export-bar {
   display: flex;
   justify-content: flex-end;
@@ -548,6 +574,7 @@ body {
   let currentTab = 'want';
   let currentBookId = null;
   let searchQuery = '';
+  let filterCategory = '';
 
   function load() {
     try { books = JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch { books = []; }
@@ -569,6 +596,7 @@ body {
 
   function filtered() {
     let list = books.filter(b => b.status === currentTab);
+    if (filterCategory) list = list.filter(b => b.category === filterCategory);
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
       list = list.filter(b =>
@@ -579,6 +607,12 @@ body {
       );
     }
     return list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  }
+
+  function usedCategories() {
+    const cats = new Set();
+    books.filter(b => b.status === currentTab).forEach(b => cats.add(b.category));
+    return Object.keys(CATEGORIES).filter(k => cats.has(k));
   }
 
   function counts() {
@@ -604,6 +638,11 @@ body {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
         <input type="text" id="search-input" placeholder="Пошук..." value="${esc(searchQuery)}">
       </div>
+      ${(() => { const uc = usedCategories(); return uc.length > 1 ? `
+      <div class="filters">
+        <button class="filter-chip ${filterCategory === '' ? 'active' : ''}" data-cat="">Усі</button>
+        ${uc.map(k => `<button class="filter-chip ${filterCategory === k ? 'active' : ''}" data-cat="${k}" style="${filterCategory === k ? 'border-color:var(--category-'+k+');color:var(--category-'+k+')' : ''}">${esc(CATEGORIES[k])}</button>`).join('')}
+      </div>` : ''; })()}
       <div class="content">
         ${list.length === 0 ? `
           <div class="empty-state">
@@ -644,7 +683,10 @@ body {
 
   function bindList() {
     document.querySelectorAll('.tab').forEach(t =>
-      t.addEventListener('click', () => { currentTab = t.dataset.tab; render(); })
+      t.addEventListener('click', () => { currentTab = t.dataset.tab; filterCategory = ''; render(); })
+    );
+    document.querySelectorAll('.filter-chip').forEach(ch =>
+      ch.addEventListener('click', () => { filterCategory = ch.dataset.cat; render(); })
     );
     const si = document.getElementById('search-input');
     if (si) {
